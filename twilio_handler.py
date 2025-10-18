@@ -21,18 +21,6 @@ from agents.realtime import (
 from agent import get_starting_agent
 
 
-@function_tool
-def get_weather(city: str) -> str:
-    """Get the weather in a city."""
-    return f"The weather in {city} is sunny."
-
-
-@function_tool
-def get_current_time() -> str:
-    """Get the current time."""
-    return f"The current time is {datetime.now().strftime('%H:%M:%S')}"
-
-
 def get_twilio_agent():
     # You can customize this to return a different agent for Twilio if needed
     return get_starting_agent()
