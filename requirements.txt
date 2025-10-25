@@ -1,0 +1,14 @@
+# FastAPI version (recommended)
+fastapi>=0.104.1
+uvicorn[standard]>=0.24.0
+pydantic>=2.8.0
+
+# Flask version (alternative)
+flask>=3.0.0
+
+# For testing
+requests>=2.31.0
+
+# For agent
+openai>=1.0.0
+pyyaml>=6.0
