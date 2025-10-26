@@ -1,14 +1,13 @@
 # Restaurant Order Agent
 
-A simple OpenAI-powered agent that helps customers browse the menu and place orders at Bella Vista Restaurant.
+This directory contains the AI-powered telephone ordering agent for taking customer orders over the phone.
 
 ## Features
 
-- **Menu Browsing**: Get menu items by category, view details, and check availability
-- **Restaurant Information**: Access contact details, hours, and restaurant information
-- **Campaign Management**: Check active promotions and applicable discounts
-- **Order Taking**: Create orders, add items, and calculate totals with discounts
-- **Conversational Interface**: Natural language interaction for order taking
+- **Conversational AI**: Natural language processing for phone order taking
+- **Order Management**: Create and manage customer orders
+- **Menu Integration**: Access restaurant menu through API adapters
+- **Customer Service**: Handle customer questions and order modifications
 
 ## Quick Start
 
@@ -47,7 +46,7 @@ agent:
   name: "Restaurant Order Agent"
   instructions: |
     You are a friendly restaurant order-taking agent...
-  model: "gpt-4"
+  model: "gpt-40-mini"
   model_settings:
     temperature: 0.7
     max_tokens: 1000
@@ -111,7 +110,7 @@ demo_agent.py              # Demo script
 Edit `agent/agent_config.yaml` to change:
 
 - Instructions/prompts
-- Model selection (gpt-4, gpt-3.5-turbo)
+- Model selection (gpt-4o-mini, gpt-3.5-turbo)
 - Temperature and other model settings
 
 ### Add New Tools

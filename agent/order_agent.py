@@ -1,20 +1,30 @@
 import yaml
 import openai
 from typing import List, Dict, Any
-from menu_tools import (
+from pathlib import Path
+import sys
+
+# Add parent directory to path to import from other packages
+sys.path.append(str(Path(__file__).parent.parent))
+
+from api_adapters.agent_tools import (
     get_menu, get_menu_item, get_menu_categories, get_restaurant_info,
     get_active_campaigns, get_campaigns_for_category, create_order,
     add_item_to_order, get_order_summary, calculate_order_with_campaigns,
-    get_serving_areas, get_serving_area, check_delivery_availability, get_delivery_zones
+    get_serving_areas, get_serving_area, check_delivery_availability, get_delivery_zones,
+    validate_delivery_address, update_order_delivery_info, update_customer_contact_info,
+    finalize_order
 )
 
 # Load configuration
-def load_config(config_path: str = "agent_config.yaml") -> Dict[str, Any]:
-    with open(config_path, 'r') as file:
+def load_config(config_path: str = None) -> Dict[str, Any]:
+    if config_path is None:
+        config_path = Path(__file__).parent.parent / "config" / "agent_config.yaml"
+    with open(config_path, 'r', encoding='utf-8') as file:
         return yaml.safe_load(file)
 
 class RestaurantOrderAgent:
-    def __init__(self, config_path: str = "agent_config.yaml"):
+    def __init__(self, config_path: str = None):
         self.config = load_config(config_path)
         self.agent_config = self.config["agent"]
         
@@ -214,6 +224,110 @@ class RestaurantOrderAgent:
                     "description": "Get all delivery zones with details",
                     "parameters": {"type": "object", "properties": {}}
                 }
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "validate_delivery_address",
+                    "description": "Check if delivery is available to a specific address and get delivery details",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "zip_code": {
+                                "type": "string",
+                                "description": "ZIP code for delivery validation"
+                            },
+                            "address": {
+                                "type": "string",
+                                "description": "Full delivery address"
+                            },
+                            "city": {
+                                "type": "string",
+                                "description": "City name (optional)"
+                            }
+                        },
+                        "required": ["zip_code", "address"]
+                    }
+                }
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "update_customer_contact_info",
+                    "description": "Update customer name, phone, and email for an existing order",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "order_id": {
+                                "type": "string",
+                                "description": "The order ID"
+                            },
+                            "customer_name": {
+                                "type": "string",
+                                "description": "Customer's full name"
+                            },
+                            "customer_phone": {
+                                "type": "string",
+                                "description": "Customer's phone number"
+                            },
+                            "customer_email": {
+                                "type": "string",
+                                "description": "Customer's email (optional)"
+                            }
+                        },
+                        "required": ["order_id", "customer_name", "customer_phone"]
+                    }
+                }
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "update_order_delivery_info",
+                    "description": "Update order with validated delivery information",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "order_id": {
+                                "type": "string",
+                                "description": "The order ID"
+                            },
+                            "delivery_address": {
+                                "type": "string",
+                                "description": "Full delivery address"
+                            },
+                            "zip_code": {
+                                "type": "string",
+                                "description": "ZIP code"
+                            },
+                            "city": {
+                                "type": "string",
+                                "description": "City name (optional)"
+                            },
+                            "order_type": {
+                                "type": "string",
+                                "description": "Order type: 'delivery' or 'pickup'"
+                            }
+                        },
+                        "required": ["order_id", "delivery_address", "zip_code", "order_type"]
+                    }
+                }
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "finalize_order",
+                    "description": "Finalize the order after all information is collected and validated",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "order_id": {
+                                "type": "string",
+                                "description": "The order ID to finalize"
+                            }
+                        },
+                        "required": ["order_id"]
+                    }
+                }
             }
         ]
         
@@ -232,7 +346,11 @@ class RestaurantOrderAgent:
             "get_serving_areas": get_serving_areas,
             "get_serving_area": get_serving_area,
             "check_delivery_availability": check_delivery_availability,
-            "get_delivery_zones": get_delivery_zones
+            "get_delivery_zones": get_delivery_zones,
+            "validate_delivery_address": validate_delivery_address,
+            "update_customer_contact_info": update_customer_contact_info,
+            "update_order_delivery_info": update_order_delivery_info,
+            "finalize_order": finalize_order
         }
     
     def process_message(self, user_message: str, conversation_history: List[Dict] = None) -> str:
@@ -267,7 +385,7 @@ class RestaurantOrderAgent:
                 conversation_history.append({
                     "role": "assistant", 
                     "content": message.content,
-                    "tool_calls": [tc.dict() for tc in message.tool_calls]
+                    "tool_calls": [tc.model_dump() for tc in message.tool_calls]
                 })
                 
                 # Execute tool calls
@@ -305,40 +423,54 @@ class RestaurantOrderAgent:
             return f"I apologize, but I encountered an error: {str(e)}. Please try again."
 
 def main():
-    """Simple command-line interface for testing the agent."""
-    print("🍕 Welcome to Bella Vista Restaurant Order Agent!")
-    print("Type 'quit' to exit, 'help' for guidance.")
-    print("-" * 50)
+    """Main function to run the order agent in interactive mode."""
+    print("🤖 Restaurant Order Agent - Ready to take orders!")
+    print("=" * 50)
+    print("Welcome to our restaurant! How may I help you today?")
+    print("(Type 'quit' to exit)")
+    print()
     
-    # Initialize agent (uses system environment OPENAI_API_KEY)
-    agent = RestaurantOrderAgent()
-    conversation_history = []
+    try:
+        agent = RestaurantOrderAgent()
+        conversation_history = []
+        
+        while True:
+            try:
+                # Get user input
+                user_input = input("Customer: ").strip()
+                
+                if user_input.lower() in ['quit', 'exit', 'bye']:
+                    print("\nAgent: Thank you for calling! Have a great day!")
+                    break
+                
+                if not user_input:
+                    continue
+                
+                # Process the message
+                response = agent.process_message(user_input, conversation_history)
+                print(f"Agent: {response}")
+                print()
+                
+                # Update conversation history
+                conversation_history.append({"role": "user", "content": user_input})
+                conversation_history.append({"role": "assistant", "content": response})
+                
+                # Keep conversation history manageable (last 20 messages)
+                if len(conversation_history) > 20:
+                    conversation_history = conversation_history[-20:]
+                    
+            except KeyboardInterrupt:
+                print("\n\nAgent: Thank you for calling! Have a great day!")
+                break
+            except Exception as e:
+                print(f"Error: {e}")
+                
+    except Exception as e:
+        print(f"Failed to start order agent: {e}")
+        return 1
     
-    while True:
-        user_input = input("\nCustomer: ").strip()
-        
-        if user_input.lower() in ['quit', 'exit', 'bye']:
-            print("Thank you for visiting Bella Vista Restaurant! Goodbye!")
-            break
-        
-        if user_input.lower() == 'help':
-            print("""
-Available commands:
-- Ask about menu items: "What pizzas do you have?"
-- Get restaurant info: "What are your hours?"
-- Start an order: "I'd like to place an order"
-- Check campaigns: "What promotions are available?"
-- Type 'quit' to exit
-            """)
-            continue
-        
-        # Get agent response
-        response = agent.process_message(user_input, conversation_history)
-        print(f"\nAgent: {response}")
-        
-        # Update conversation history
-        conversation_history.append({"role": "user", "content": user_input})
-        conversation_history.append({"role": "assistant", "content": response})
+    return 0
 
 if __name__ == "__main__":
-    main()
+    import sys
+    sys.exit(main())

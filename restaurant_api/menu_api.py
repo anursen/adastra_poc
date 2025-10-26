@@ -159,6 +159,34 @@ MENU_DATA = [
         description="Juicy beef patty with lettuce, tomato, and cheese",
         price=14.99,
         category="Main Course"
+    ),
+    MenuItem(
+        id=7,
+        name="Bruschetta",
+        description="Grilled bread topped with fresh tomatoes, garlic, and basil",
+        price=6.99,
+        category="Appetizer"
+    ),
+    MenuItem(
+        id=8,
+        name="Mozzarella Sticks",
+        description="Crispy breaded mozzarella with marinara sauce",
+        price=7.99,
+        category="Appetizer"
+    ),
+    MenuItem(
+        id=9,
+        name="Red Wine",
+        description="House red wine by the glass",
+        price=8.00,
+        category="Beverage"
+    ),
+    MenuItem(
+        id=10,
+        name="Tiramisu",
+        description="Traditional Italian dessert with coffee and mascarpone",
+        price=7.99,
+        category="Dessert"
     )
 ]
 
@@ -422,6 +450,11 @@ async def root():
             "/delivery-zones": "Get all delivery zones"
         }
     }
+
+@app.get("/health")
+async def health_check():
+    """Health check endpoint"""
+    return {"status": "healthy", "message": "Menu API is running"}
 
 @app.get("/menu", response_model=MenuResponse)
 async def get_menu(category: Optional[str] = None, available_only: bool = True):
