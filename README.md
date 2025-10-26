@@ -9,6 +9,11 @@ Install the required dependencies:
 EXPORT ILE  OPENAI_API_KEY enviroment variable olarak tanimlayin. 
 
 ```bash
+uv sync
+```
+veya 
+
+```bash
 uv add fastapi uvicorn websockets
 ```
 
