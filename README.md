@@ -1,59 +1,144 @@
-# Realtime Demo App
+# Adastra POC - Telephone Restaurant Ordering System
 
-A web-based realtime voice assistant demo with a FastAPI backend and HTML/JS frontend.
+A proof-of-concept system for an AI-powered telephone agent that takes restaurant orders from customers over the phone.
 
-## Installation
+## Project Structure
 
-Install the required dependencies:
-
-EXPORT ILE  OPENAI_API_KEY enviroment variable olarak tanimlayin. 
-
-```bash
-uv sync
 ```
-veya 
-
-```bash
-uv add fastapi uvicorn websockets
+adastra_poc/
+├── main.py                 # Main entry point
+├── pyproject.toml         # Project dependencies
+├── start.sh              # Start script
+│
+├── models/               # Data classes and schemas
+│   ├── order_models.py   # Order, Customer, OrderItem classes
+│   ├── order_manager.py  # Order management logic
+│   └── __init__.py
+│
+├── agent/                # AI telephone agent
+│   ├── order_agent.py    # Main AI agent logic
+│   ├── README.md
+│   └── sample.md
+│
+├── restaurant_api/       # Sample restaurant API
+│   ├── menu_api.py       # FastAPI restaurant API
+│   ├── README.md
+│   └── __init__.py
+│
+├── api_adapters/         # Bridge between API and agent
+│   ├── menu_adapter.py   # Menu API adapter
+│   ├── order_adapter.py  # Order management adapter
+│   ├── delivery_adapter.py # Delivery/serving area adapter
+│   ├── agent_tools.py    # Tools exposed to AI agent
+│   ├── README.md
+│   └── __init__.py
+│
+└── config/               # Configuration files
+    ├── agent_config.yaml # AI agent configuration
+    ├── README.md
+    └── __init__.py
 ```
-
-## Usage
-
-Start the application with a single command:
-
-```bash
-cd examples/realtime/app && uv run python server.py
-```
-
-Then open your browser to: http://localhost:8000
-
-## Customization
-
-To use the same UI with your own agents, edit `agent.py` and ensure get_starting_agent() returns the right starting agent for your use case.
-
-## How to Use
-
-1. Click **Connect** to establish a realtime session
-2. Audio capture starts automatically - just speak naturally
-3. Click the **Mic On/Off** button to mute/unmute your microphone
-4. To send an image, enter an optional prompt and click **🖼️ Send Image** (select a file)
-5. Watch the conversation unfold in the left pane (image thumbnails are shown)
-6. Monitor raw events in the right pane (click to expand/collapse)
-7. Click **Disconnect** when done
 
 ## Architecture
 
--   **Backend**: FastAPI server with WebSocket connections for real-time communication
--   **Session Management**: Each connection gets a unique session with the OpenAI Realtime API
--   **Image Inputs**: The UI uploads images and the server forwards a
-    `conversation.item.create` event with `input_image` (plus optional `input_text`),
-    followed by `response.create` to start the model response. The messages pane
-    renders image bubbles for `input_image` content.
--   **Audio Processing**: 24kHz mono audio capture and playback
--   **Event Handling**: Full event stream processing with transcript generation
--   **Frontend**: Vanilla JavaScript with clean, responsive CSS
+### 1. **Models** (`models/`)
 
-The demo showcases the core patterns for building realtime voice applications with the OpenAI Agents SDK.
+Contains data classes and business logic for:
+
+- Order management (Order, OrderItem, CustomerInfo)
+- Order state management (OrderManager)
+
+### 2. **Restaurant API** (`restaurant_api/`)
+
+Sample restaurant API built with FastAPI that provides:
+
+- Menu browsing and item details
+- Restaurant information
+- Campaign and promotion management
+- Delivery zone validation
+
+### 3. **API Adapters** (`api_adapters/`)
+
+Bridge layer that:
+
+- Adapts restaurant API responses for the AI agent
+- Provides clean, consistent interface to the agent
+- Handles API-specific details and error handling
+- Exposes functionality through `agent_tools.py`
+
+### 4. **AI Agent** (`agent/`)
+
+OpenAI-powered conversational agent that:
+
+- Handles natural language telephone conversations
+- Takes customer orders through voice interaction
+- Manages order workflow and customer service
+
+### 5. **Configuration** (`config/`)
+
+Centralized configuration management for:
+
+- AI agent settings (OpenAI API keys, prompts)
+- System-wide settings
+
+## Key Benefits of This Structure
+
+1. **Separation of Concerns**: Each directory has a clear, single responsibility
+2. **Modularity**: Components can be developed and tested independently
+3. **Flexibility**: Easy to swap different restaurant APIs or AI providers
+4. **Maintainability**: Clean interfaces between components
+5. **Scalability**: Structure supports adding new features and services
+
+## Getting Started
+
+1. **Install dependencies**:
+
+   ```bash
+   pip install -e .
+   ```
+
+2. **Set up OpenAI API key**:
+
+   ```bash
+   export OPENAI_API_KEY="your-api-key-here"
+   ```
+
+3. **Run the system**:
+   ```bash
+   python main.py
+   ```
+
+This will start both the restaurant API server and the AI agent in interactive mode.
+
+## Usage
+
+- The restaurant API runs at `http://localhost:8000`
+- API documentation is available at `http://localhost:8000/docs`
+- The AI agent runs in CLI mode for testing telephone interactions
+
+## Migration from Previous Structure
+
+The project has been restructured for better organization:
+
+**Previous Structure:**
+
+```
+├── menu/menu_api.py
+├── agent/order_management.py
+├── agent/menu_tools.py
+└── agent/agent_config.yaml
+```
+
+**New Structure:**
+
+- Data models moved to `models/`
+- API moved to `restaurant_api/`
+- API bridge layer in `api_adapters/`
+- Configuration centralized in `config/`
+- Agent logic cleaned up in `agent/`
+
+This provides better separation of concerns and makes the codebase more maintainable for a telephone ordering system.
+
 
 ## Pizza Ordering MVP (TR/EN/NL)
 
