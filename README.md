@@ -1,6 +1,6 @@
 # Adastra POC - Telephone Restaurant Ordering System
 
-A proof-of-concept system for an AI-powered telephone agent that takes restaurant orders from customers over the phone.
+A proof-of-concept system for an AI-powered telephone agent that takes restaurant orders from customers over the phone. Features intelligent conversation timing to manage call duration and optimize customer service efficiency.
 
 ## Project Structure
 
@@ -29,6 +29,7 @@ adastra_poc/
 │   ├── menu_adapter.py   # Menu API adapter
 │   ├── order_adapter.py  # Order management adapter
 │   ├── delivery_adapter.py # Delivery/serving area adapter
+│   ├── talk_time_adapter.py # Talk time tracking adapter
 │   ├── agent_tools.py    # Tools exposed to AI agent
 │   ├── README.md
 │   └── __init__.py
@@ -56,6 +57,7 @@ Sample restaurant API built with FastAPI that provides:
 - Restaurant information
 - Campaign and promotion management
 - Delivery zone validation
+- **Talk time tracking API** - Real-time conversation timing endpoints
 
 ### 3. **API Adapters** (`api_adapters/`)
 
@@ -64,6 +66,7 @@ Bridge layer that:
 - Adapts restaurant API responses for the AI agent
 - Provides clean, consistent interface to the agent
 - Handles API-specific details and error handling
+- **Talk time management** - Bridges conversation timing between API and agent
 - Exposes functionality through `agent_tools.py`
 
 ### 4. **AI Agent** (`agent/`)
@@ -73,12 +76,14 @@ OpenAI-powered conversational agent that:
 - Handles natural language telephone conversations
 - Takes customer orders through voice interaction
 - Manages order workflow and customer service
+- **Intelligent conversation timing** - Monitors talk time and adjusts behavior to maintain efficiency
 
 ### 5. **Configuration** (`config/`)
 
 Centralized configuration management for:
 
 - AI agent settings (OpenAI API keys, prompts)
+- **Talk time thresholds** - Configurable conversation time limits
 - System-wide settings
 
 ## Key Benefits of This Structure
@@ -88,6 +93,44 @@ Centralized configuration management for:
 3. **Flexibility**: Easy to swap different restaurant APIs or AI providers
 4. **Maintainability**: Clean interfaces between components
 5. **Scalability**: Structure supports adding new features and services
+
+## 🕒 Talk Time Tracking Feature
+
+The system includes intelligent conversation timing to manage call duration and optimize customer service efficiency:
+
+### Key Capabilities
+
+- **Real-time Monitoring**: Tracks conversation duration from first customer message
+- **Dynamic Behavior**: Agent automatically adjusts conversation style based on elapsed time
+- **Configurable Thresholds**: Set maximum call duration (default: 5 minutes)
+- **API Integration**: REST endpoints for external monitoring and analytics
+
+### How It Works
+
+1. **Normal Mode** (0-80% of threshold): Full conversation experience with complete menu exploration
+2. **Efficiency Mode** (80-100% of threshold): Agent focuses on essential order details, speeds up interaction
+3. **Wrap-up Mode** (100%+ of threshold): Immediate completion priority, polite but efficient closure
+
+### Configuration
+
+```yaml
+# config/agent_config.yaml
+agent:
+  talk_time_threshold_minutes: 5 # Adjust based on business needs
+```
+
+### API Endpoints
+
+- `GET /talk-time/status` - Current conversation status and timing
+- `POST /talk-time/start` - Start/restart conversation timing
+- `POST /talk-time/reset` - Reset conversation timer
+
+### Benefits
+
+- **Cost Control**: Reduces average call duration through intelligent prompting
+- **Customer Experience**: Maintains service quality while respecting time limits
+- **Call Center Efficiency**: Automated conversation management
+- **Business Intelligence**: Time tracking data for analytics and optimization
 
 ## Getting Started
 
@@ -104,8 +147,14 @@ Centralized configuration management for:
    ```
 
 3. **Run the system**:
+
    ```bash
-   python main.py
+   ./start.sh
+   ```
+
+4. **Test talk time tracking** (optional):
+   ```bash
+   uv run python demo_talk_time.py
    ```
 
 This will start both the restaurant API server and the AI agent in interactive mode.
@@ -115,6 +164,8 @@ This will start both the restaurant API server and the AI agent in interactive m
 - The restaurant API runs at `http://localhost:8000`
 - API documentation is available at `http://localhost:8000/docs`
 - The AI agent runs in CLI mode for testing telephone interactions
+- **Talk time indicators** appear when approaching or exceeding time limits: `[Talk Time: X.Xmin / Ymin]`
+- **Time-aware behavior**: Agent automatically adjusts conversation style based on elapsed time
 
 ## Migration from Previous Structure
 

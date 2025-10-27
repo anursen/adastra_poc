@@ -7,6 +7,31 @@ import uvicorn
 # Create FastAPI app instance
 app = FastAPI(title="Restaurant Menu API", version="2.0.0")
 
+# Import and include talk time router after app creation
+try:
+    from .talk_time_api import talk_time_router
+    app.include_router(talk_time_router)
+except ImportError:
+    # If import fails, create a minimal talk time endpoint
+    from fastapi import APIRouter
+    
+    talk_time_router = APIRouter(prefix="/talk-time", tags=["Talk Time"])
+    
+    @talk_time_router.get("/status")
+    async def get_talk_time_status():
+        """Simple talk time status endpoint."""
+        return {
+            "talk_time_seconds": 0,
+            "talk_time_minutes": 0.0,
+            "threshold_minutes": 5,
+            "time_remaining_minutes": 5.0,
+            "is_approaching_limit": False,
+            "is_over_limit": False,
+            "conversation_started": False
+        }
+    
+    app.include_router(talk_time_router)
+
 # Pydantic models for data validation
 class MenuItem(BaseModel):
     id: int

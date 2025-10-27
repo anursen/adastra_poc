@@ -8,11 +8,13 @@ from typing import Dict, Any, Optional
 from .menu_adapter import MenuAdapter
 from .order_adapter import OrderAdapter
 from .delivery_adapter import DeliveryAdapter
+from .talk_time_adapter import TalkTimeAdapter
 
 # Initialize adapters
 menu_adapter = MenuAdapter()
 order_adapter = OrderAdapter()
 delivery_adapter = DeliveryAdapter()
+talk_time_adapter = TalkTimeAdapter()
 
 # Menu-related functions
 def get_menu(category: Optional[str] = None) -> Dict[str, Any]:
@@ -88,3 +90,20 @@ def validate_delivery_address(zip_code: str, address: str, city: Optional[str] =
 def update_order_delivery_info(order_id: str, delivery_address: str, zip_code: str, city: Optional[str] = None, order_type: str = "delivery") -> Dict[str, Any]:
     """Update order with delivery information after validation."""
     return delivery_adapter.update_order_delivery_info(order_id, delivery_address, zip_code, city, order_type)
+
+# Talk time functions
+def start_conversation_timing(threshold_minutes: int = 5) -> Dict[str, Any]:
+    """Start tracking conversation time with specified threshold."""
+    return talk_time_adapter.start_conversation(threshold_minutes)
+
+def reset_conversation_timing() -> Dict[str, Any]:
+    """Reset conversation timing."""
+    return talk_time_adapter.reset_conversation()
+
+def get_talk_time_status() -> Dict[str, Any]:
+    """Get comprehensive talk time status."""
+    return talk_time_adapter.get_talk_time_status()
+
+def get_current_talk_time() -> Dict[str, Any]:
+    """Get current talk time in minutes."""
+    return talk_time_adapter.get_current_talk_time()

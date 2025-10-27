@@ -3,6 +3,7 @@ import openai
 from typing import List, Dict, Any
 from pathlib import Path
 import sys
+from datetime import datetime, timedelta
 
 # Add parent directory to path to import from other packages
 sys.path.append(str(Path(__file__).parent.parent))
@@ -13,7 +14,8 @@ from api_adapters.agent_tools import (
     add_item_to_order, get_order_summary, calculate_order_with_campaigns,
     get_serving_areas, get_serving_area, check_delivery_availability, get_delivery_zones,
     validate_delivery_address, update_order_delivery_info, update_customer_contact_info,
-    finalize_order
+    finalize_order, start_conversation_timing, reset_conversation_timing,
+    get_talk_time_status, get_current_talk_time
 )
 
 # Load configuration
@@ -27,6 +29,10 @@ class RestaurantOrderAgent:
     def __init__(self, config_path: str = None):
         self.config = load_config(config_path)
         self.agent_config = self.config["agent"]
+        
+        # Talk time tracking
+        self.conversation_start_time = None
+        self.talk_time_threshold = self.agent_config.get("talk_time_threshold_minutes", 5)  # Default 5 minutes
         
         # OpenAI client will use the system environment API key automatically
         
@@ -93,7 +99,7 @@ class RestaurantOrderAgent:
                 "type": "function",
                 "function": {
                     "name": "create_order",
-                    "description": "Create a new order for a customer",
+                    "description": "Create a new order for a customer. USAGE TIPS: Only include customer_email if customer provides it. Examples: create_order(customer_name='John Smith', customer_phone='555-1234') - note email omitted when not provided.",
                     "parameters": {
                         "type": "object",
                         "properties": {
@@ -107,7 +113,7 @@ class RestaurantOrderAgent:
                             },
                             "customer_email": {
                                 "type": "string",
-                                "description": "Customer's email (optional)"
+                                "description": "Customer's email (OPTIONAL - omit parameter entirely if not provided by customer)"
                             }
                         },
                         "required": ["customer_name", "customer_phone"]
@@ -118,7 +124,7 @@ class RestaurantOrderAgent:
                 "type": "function",
                 "function": {
                     "name": "add_item_to_order",
-                    "description": "Add an item to an existing order",
+                    "description": "Add an item to an existing order. USAGE TIPS: Only include special_instructions if customer provides specific requests. Examples: add_item_to_order(order_id='ORD0001', menu_item_id=1, quantity=2) - note special_instructions omitted when not needed.",
                     "parameters": {
                         "type": "object",
                         "properties": {
@@ -136,7 +142,7 @@ class RestaurantOrderAgent:
                             },
                             "special_instructions": {
                                 "type": "string",
-                                "description": "Special instructions for the item (optional)"
+                                "description": "Special instructions for the item (OPTIONAL - omit parameter entirely if customer doesn't provide special requests)"
                             }
                         },
                         "required": ["order_id", "menu_item_id", "quantity"]
@@ -283,7 +289,7 @@ class RestaurantOrderAgent:
                 "type": "function",
                 "function": {
                     "name": "update_order_delivery_info",
-                    "description": "Update order with validated delivery information",
+                    "description": "Update order with validated delivery information. USAGE TIPS: Only include parameters you have values for. If city is unknown, omit it completely. Examples: update_order_delivery_info(order_id='ORD0001', delivery_address='123 Main St', zip_code='94102', order_type='delivery') - note city is omitted when unknown.",
                     "parameters": {
                         "type": "object",
                         "properties": {
@@ -301,7 +307,7 @@ class RestaurantOrderAgent:
                             },
                             "city": {
                                 "type": "string",
-                                "description": "City name (optional)"
+                                "description": "City name (OPTIONAL - omit parameter entirely if not provided by customer)"
                             },
                             "order_type": {
                                 "type": "string",
@@ -328,6 +334,18 @@ class RestaurantOrderAgent:
                         "required": ["order_id"]
                     }
                 }
+            },
+            {
+                "type": "function",
+                "function": {
+                    "name": "get_current_talk_time",
+                    "description": "Get current talk time in minutes to monitor conversation duration",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {},
+                        "required": []
+                    }
+                }
             }
         ]
         
@@ -350,18 +368,96 @@ class RestaurantOrderAgent:
             "validate_delivery_address": validate_delivery_address,
             "update_customer_contact_info": update_customer_contact_info,
             "update_order_delivery_info": update_order_delivery_info,
-            "finalize_order": finalize_order
+            "finalize_order": finalize_order,
+            "get_current_talk_time": get_current_talk_time
+        }
+    
+    def start_conversation(self):
+        """Start tracking conversation time."""
+        self.conversation_start_time = datetime.now()
+    
+    def get_talk_time_seconds(self) -> int:
+        """Get current talk time in seconds."""
+        if self.conversation_start_time is None:
+            return 0
+        return int((datetime.now() - self.conversation_start_time).total_seconds())
+    
+    def get_talk_time_minutes(self) -> float:
+        """Get current talk time in minutes."""
+        return self.get_talk_time_seconds() / 60.0
+    
+    def is_approaching_time_limit(self) -> bool:
+        """Check if conversation is approaching the time limit (80% of threshold)."""
+        return self.get_talk_time_minutes() >= (self.talk_time_threshold * 0.8)
+    
+    def is_over_time_limit(self) -> bool:
+        """Check if conversation has exceeded the time limit."""
+        return self.get_talk_time_minutes() >= self.talk_time_threshold
+    
+    def get_time_remaining_minutes(self) -> float:
+        """Get remaining time in minutes before hitting the threshold."""
+        return max(0, self.talk_time_threshold - self.get_talk_time_minutes())
+    
+    def get_talk_time_status(self) -> Dict[str, Any]:
+        """Get comprehensive talk time status."""
+        return {
+            "talk_time_seconds": self.get_talk_time_seconds(),
+            "talk_time_minutes": round(self.get_talk_time_minutes(), 2),
+            "threshold_minutes": self.talk_time_threshold,
+            "time_remaining_minutes": round(self.get_time_remaining_minutes(), 2),
+            "is_approaching_limit": self.is_approaching_time_limit(),
+            "is_over_limit": self.is_over_time_limit(),
+            "conversation_started": self.conversation_start_time is not None
         }
     
     def process_message(self, user_message: str, conversation_history: List[Dict] = None) -> str:
         """Process a user message and return the agent's response."""
         
+        # Start conversation timing if not already started
+        if self.conversation_start_time is None:
+            self.start_conversation()
+        
         # Prepare conversation history
         if conversation_history is None:
             conversation_history = []
         
+        # Get current talk time status
+        talk_time_status = self.get_talk_time_status()
+        
+        # Create dynamic system message with talk time awareness
+        base_instructions = self.agent_config["instructions"]
+        
+        # Add talk time context to system message
+        time_context = f"""
+        
+TALK TIME AWARENESS:
+- Current talk time: {talk_time_status['talk_time_minutes']:.1f} minutes
+- Time remaining: {talk_time_status['time_remaining_minutes']:.1f} minutes  
+- Threshold: {talk_time_status['threshold_minutes']} minutes
+"""
+        
+        if talk_time_status['is_over_limit']:
+            time_context += """
+- ⚠️ TIME LIMIT EXCEEDED! You MUST wrap up the conversation immediately.
+- Prioritize completing the current order quickly or suggest the customer call back.
+- Be polite but efficient - no unnecessary questions or lengthy explanations.
+"""
+        elif talk_time_status['is_approaching_limit']:
+            time_context += """
+- ⚠️ APPROACHING TIME LIMIT! Speed up the conversation.
+- Focus on essential order details only - skip optional items or lengthy descriptions.
+- Efficiently guide customer toward order completion.
+"""
+        else:
+            time_context += """
+- Time is available for normal conversation flow.
+- Follow standard order-taking procedures.
+"""
+        
+        system_message_with_time = base_instructions + time_context
+        
         messages = [
-            {"role": "system", "content": self.agent_config["instructions"]},
+            {"role": "system", "content": system_message_with_time},
             *conversation_history,
             {"role": "user", "content": user_message}
         ]
@@ -449,6 +545,11 @@ def main():
                 # Process the message
                 response = agent.process_message(user_input, conversation_history)
                 print(f"Agent: {response}")
+                
+                # Show talk time status (for debugging - can be removed in production)
+                talk_time_status = agent.get_talk_time_status()
+                if talk_time_status['is_approaching_limit'] or talk_time_status['is_over_limit']:
+                    print(f"[Talk Time: {talk_time_status['talk_time_minutes']:.1f}min / {talk_time_status['threshold_minutes']}min]")
                 print()
                 
                 # Update conversation history
